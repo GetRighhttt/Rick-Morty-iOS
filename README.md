@@ -40,7 +40,7 @@ Search waits briefly while typing and rejects outdated results. Pagination remov
 
 ## Run locally
 
-1. Clone `https://github.com/GetRighhttt/RickAndMortyMVVM.git`.
+1. Clone `https://github.com/GetRighhttt/Rick-Morty-iOS.git`.
 2. Open `RickAndMorty/RickAndMorty.xcodeproj` in Xcode.
 3. Select the `RickAndMorty` scheme and an iPhone or iPad simulator running iOS 16.1 or later.
 4. Run the app and enter a name to open Characters. Set your development team in Signing & Capabilities if using a physical device.
