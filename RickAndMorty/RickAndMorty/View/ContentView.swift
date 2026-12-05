@@ -1,10 +1,15 @@
 import SwiftUI
 
-/// Hosts the searchable character grid, directory menu, and Saved shortcut.
+/// Hosts the searchable character grid with shortcuts to the show catalog and Saved.
 ///
 /// - Author: Stefan Bayne
 /// - Since: 2022-11-28
 struct ContentView: View {
+    private struct SearchRequest: Hashable {
+        let filters: CharacterFilters
+        let attempt: Int
+    }
+
     private enum DirectoryDestination: Hashable {
         case seasons
         case episodes
@@ -17,6 +22,7 @@ struct ContentView: View {
     @StateObject private var viewModel: CharacterViewModel
     @State private var path = NavigationPath()
     @State private var filters = CharacterFilters()
+    @State private var searchAttempt = 0
     @StateObject private var saved = SavedCharactersViewModel()
 
     let profileName: String
@@ -29,6 +35,8 @@ struct ContentView: View {
     }
 
     var body: some View {
+        let searchRequest = SearchRequest(filters: filters, attempt: searchAttempt)
+
         NavigationStack(path: $path) {
             Group {
                 switch viewModel.state {
@@ -36,20 +44,14 @@ struct ContentView: View {
                     ProgressView("Loading characters")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .loaded(let characters) where characters.isEmpty:
-                    DirectoryMessage(
-                        title: "No matching characters",
-                        detail: "Try another name or change the gender filter.",
-                        symbol: "magnifyingglass"
-                    )
+                    noMatchingCharacters
                 case .loaded(let characters):
                     directory(characters)
                 case .failed:
                     VStack(spacing: 12) {
                         Text("Couldn’t load characters")
                             .font(.headline)
-                        Button("Try again") {
-                            Task { await viewModel.loadCharacters(matching: filters) }
-                        }
+                        Button("Try again") { searchAttempt += 1 }
                         .buttonStyle(.bordered)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -69,7 +71,6 @@ struct ContentView: View {
                 }
                 .background(DirectoryColors.background)
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { if !searching && !typeSize.isAccessibilitySize { showLinks } }
             .background(DirectoryColors.background)
             .navigationTitle("Characters")
             .navigationBarTitleDisplayMode(.inline)
@@ -83,9 +84,10 @@ struct ContentView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    directoryMenu
+                    showMenu
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    directoryMenu
                     NavigationLink {
                         SavedCharactersView(viewModel: saved)
                     } label: {
@@ -98,18 +100,59 @@ struct ContentView: View {
         .alert("Couldn’t update saved characters", isPresented: $saved.saveFailed) {
             Button("OK", role: .cancel) {}
         }
-        .task(id: filters) { await viewModel.loadCharacters(matching: filters) }
+        .task(id: searchRequest) {
+            await viewModel.loadCharacters(matching: searchRequest.filters)
+        }
+    }
+
+    private var noMatchingCharacters: some View {
+        VStack(spacing: 0) {
+            DirectoryMessage(
+                title: "No matching characters",
+                detail: "Try another name or change the gender filter.",
+                symbol: "magnifyingglass"
+            )
+            .fixedSize(horizontal: false, vertical: true)
+
+            if let resetTitle = noResultsResetTitle {
+                Button {
+                    filters = CharacterFilters()
+                } label: {
+                    Text(resetTitle)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .padding(.horizontal, 24)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var noResultsResetTitle: LocalizedStringKey? {
+        switch (!filters.name.isEmpty, filters.gender != .all) {
+        case (true, true):
+            return "Clear search and filter"
+        case (true, false):
+            return "Clear search"
+        case (false, true):
+            return "Clear filter"
+        case (false, false):
+            return nil
+        }
+    }
+
+    private var showMenu: some View {
+        Menu {
+            Button("Seasons", systemImage: "rectangle.stack") { open(.seasons) }
+            Button("Episodes", systemImage: "play.rectangle") { open(.episodes) }
+        } label: {
+            Text("Show")
+        }
     }
 
     private var directoryMenu: some View {
         Menu {
-            Section {
-                Button("Seasons", systemImage: "rectangle.stack") { open(.seasons) }
-                Button("Episodes", systemImage: "play.rectangle") { open(.episodes) }
-            }
-            if typeSize.isAccessibilitySize {
-                Section { resourceLinks }
-            }
+            Section("Show links") { resourceLinks }
             Section(profileName) {
                 if let project = URL(string: "https://github.com/GetRighhttt/RickAndMortyMVVM") {
                     ShareLink(item: project) { Label("Share app", systemImage: "square.and.arrow.up") }
@@ -118,6 +161,7 @@ struct ContentView: View {
             }
         } label: {
             Label("Directory", systemImage: "list.bullet")
+                .labelStyle(.iconOnly)
         }
     }
 
@@ -126,56 +170,73 @@ struct ContentView: View {
         path.append(destination)
     }
 
-    private var showLinks: some View {
-        HStack(spacing: 10) { resourceLinks }
-            .font(.caption.weight(.medium))
-            .frame(maxWidth: .infinity)
-            .background(.regularMaterial)
-    }
-
     @ViewBuilder
     private var resourceLinks: some View {
         if let videos = URL(string: "https://www.youtube.com/results?search_query=rick+and+morty") {
             Link("YouTube", destination: videos)
-                .frame(minHeight: 44)
         }
-        if !typeSize.isAccessibilitySize { footerSeparator }
         if let website = URL(string: "https://www.adultswim.com/rick-and-morty") {
             Link("Website", destination: website)
-                .frame(minHeight: 44)
         }
-        if !typeSize.isAccessibilitySize { footerSeparator }
         if let adultSwim = URL(string: "https://www.adultswim.com/videos/rick-and-morty") {
             Link("Adult Swim", destination: adultSwim)
-                .frame(minHeight: 44)
         }
-    }
-
-    private var footerSeparator: some View {
-        Text("·")
-            .foregroundStyle(.secondary)
-            .accessibilityHidden(true)
     }
 
     private var directoryControls: some View {
-        HStack {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search characters", text: $filters.name)
-                    .focused($searching)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                if !filters.name.isEmpty {
-                    Button { filters.name = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                    }
-                    .accessibilityLabel("Clear search")
-                }
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8))
+            : AnyLayout(HStackLayout())
+
+        return layout {
+            searchField
+            HStack {
+                genderFilter
+                refreshButton
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 44)
-            .background(DirectoryColors.surface, in: Capsule())
-            genderFilter
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+        .background(DirectoryColors.background)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(
+                "Search characters",
+                text: $filters.name,
+                prompt: typeSize.isAccessibilitySize ? Text("Search") : Text("Search characters")
+            )
+            .focused($searching)
+            .autocorrectionDisabled()
+            .submitLabel(.search)
+            if !filters.name.isEmpty {
+                Button { filters.name = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, filters.name.isEmpty ? 14 : 4)
+        .frame(minHeight: 44)
+        .background(DirectoryColors.surface, in: Capsule())
+    }
+
+    @ViewBuilder
+    private var refreshButton: some View {
+        if viewModel.searchUpdate == .loading {
+            ProgressView()
+                .accessibilityLabel("Updating results")
+                .frame(minWidth: 44, minHeight: 44)
+        } else {
             Button {
                 Task { await viewModel.refresh(matching: filters) }
             } label: {
@@ -186,16 +247,12 @@ struct ContentView: View {
                         Image(systemName: "arrow.clockwise")
                     }
                 }
-                .frame(width: 44, height: 44)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel(viewModel.isRefreshing ? "Refreshing characters" : "Refresh characters")
-            .disabled(!viewModel.canRefresh)
+            .disabled(!viewModel.canRefresh(matching: filters))
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .frame(maxWidth: 640)
-        .frame(maxWidth: .infinity)
-        .background(DirectoryColors.background)
     }
 
     private var genderFilter: some View {
@@ -209,8 +266,7 @@ struct ContentView: View {
             Label(filters.gender.label, systemImage: "line.3.horizontal.decrease.circle")
                 .font(.subheadline.weight(.medium))
                 .labelStyle(.iconOnly)
-                .frame(width: 44)
-                .frame(minHeight: 44)
+                .frame(minWidth: 44, minHeight: 44)
                 .background(DirectoryColors.softAccent, in: Circle())
         }
         .accessibilityLabel("Gender filter")
@@ -220,7 +276,16 @@ struct ContentView: View {
     private func directory(_ characters: [Character]) -> some View {
         ScrollView {
             VStack(spacing: 0) {
-                if viewModel.refreshFailed {
+                if viewModel.searchUpdate == .failed {
+                    VStack(spacing: 8) {
+                        Text("Couldn’t update the search. Showing previous results.")
+                            .multilineTextAlignment(.center)
+                        Button("Retry search") { searchAttempt += 1 }
+                            .buttonStyle(.bordered)
+                    }
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+                } else if viewModel.refreshFailed {
                     VStack(spacing: 8) {
                         Text("Couldn’t refresh characters.")
                         Button("Retry refresh") {
@@ -232,7 +297,7 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity)
                 }
                 characterGrid(characters)
-                if viewModel.hasNextPage {
+                if viewModel.hasNextPage(matching: filters) {
                     if viewModel.isLoadingMore {
                         ProgressView("Loading more characters").padding()
                     } else {
@@ -242,7 +307,7 @@ struct ContentView: View {
                                     .foregroundStyle(.secondary)
                             }
                             Button(viewModel.appendFailed ? "Retry next page" : "Load more characters") {
-                                Task { await viewModel.loadMore() }
+                                Task { await viewModel.loadMore(matching: filters) }
                             }
                             .buttonStyle(.bordered)
                         }
@@ -267,23 +332,17 @@ struct ContentView: View {
                 NavigationLink {
                     profile(for: character)
                 } label: {
-                    VStack(alignment: .leading, spacing: 0) {
-                        portrait(for: character)
-                        VStack(alignment: .leading, spacing: 5) {
-                            StatusBadge(status: character.status)
-                            Text(character.name)
-                                .font(.headline)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text(character.species)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(13)
+                    if typeSize.isAccessibilitySize {
+                        CharacterRow(
+                            character: character,
+                            portrait: transitionSource(character.thumbnail, id: character.id)
+                        )
+                        .padding(.horizontal, 13)
+                        .background(DirectoryColors.surface, in: RoundedRectangle(cornerRadius: 20))
+                        .contentShape(Rectangle())
+                    } else {
+                        portraitCard(for: character)
                     }
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .background(DirectoryColors.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
-                    .accessibilityElement(children: .combine)
                 }
                 .buttonStyle(.plain)
             }
@@ -291,12 +350,33 @@ struct ContentView: View {
         .padding(.bottom, 14)
     }
 
-    @ViewBuilder
-    private func portrait(for character: Character) -> some View {
+    private func portraitCard(for character: Character) -> some View {
         let portrait = CharacterPortrait(imageURL: URL(string: character.image), cornerRadius: 0)
             .aspectRatio(1, contentMode: .fit)
+
+        return VStack(alignment: .leading, spacing: 0) {
+            transitionSource(portrait, id: character.id)
+            VStack(alignment: .leading, spacing: 5) {
+                StatusBadge(status: character.status)
+                Text(character.name)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(character.species)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(13)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(DirectoryColors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func transitionSource<Portrait: View>(_ portrait: Portrait, id: Character.ID) -> some View {
         if #available(iOS 18, *), !reduceMotion {
-            portrait.matchedTransitionSource(id: character.id, in: portraits)
+            portrait.matchedTransitionSource(id: id, in: portraits)
         } else {
             portrait
         }

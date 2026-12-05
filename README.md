@@ -1,48 +1,72 @@
 # Rick and Morty for iOS
 
-A SwiftUI character and episode browser with searchable portraits, connected character profiles, and local bookmarks.
+A SwiftUI app for exploring Rick and Morty characters, episodes, and locations. Search the portrait grid, follow a character's appearances, and bookmark favorites.
 
-I started this companion to my Android Rick and Morty project to practice async networking. When I returned to it, I replaced the small character list with a portrait grid and added navigation between characters, episodes, seasons, and locations.
+I started this as the iOS companion to my Android Rick and Morty project while learning async networking. I came back to it to replace the character list with a portrait grid and connect the character, episode, season, and location screens.
 
 ## Screenshots
 
 | Characters | Character profile | Episode cast |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/characters-current.png" width="230" alt="Character portrait grid with search, gender filter, refresh, Directory, and Saved"> | <img src="docs/screenshots/profile-current.png" width="230" alt="Rick Sanchez profile with origin, last known location, and episode appearances"> | <img src="docs/screenshots/episode-current.png" width="230" alt="Pilot episode with its air date and character cast"> |
+| <img src="docs/screenshots/characters-current.png" width="230" alt="Character portrait grid with name search, a gender filter, and the Show menu in the toolbar"> | <img src="docs/screenshots/profile-current.png" width="230" alt="Rick Sanchez profile with origin, last known location, and episode appearances"> | <img src="docs/screenshots/episode-current.png" width="230" alt="Pilot episode with its air date and character cast"> |
 
-| Seasons | Location | Welcome |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/seasons-current.png" width="230" alt="Season directory with episode counts"> | <img src="docs/screenshots/location-current.png" width="230" alt="Citadel of Ricks location with type, dimension, and residents action"> | <img src="docs/screenshots/welcome-current.png" width="230" alt="Alien Morty welcome screen with local profile name entry"> |
-
-The first version used a [character list](docs/screenshots/directory-before.png). The current grid opens a profile from the portrait and keeps bookmarked characters in Saved.
+- Open [Show](docs/screenshots/show-current.png) to see the Seasons and Episodes options, or take a look at the [season directory](docs/screenshots/seasons-current.png).
+- See the [Citadel of Ricks location](docs/screenshots/location-current.png) and the [welcome screen](docs/screenshots/welcome-current.png).
+- See the [earlier character list](docs/screenshots/directory-before.png) for the original layout.
 
 ## Features
 
-- Search characters by name, filter by gender, load more results, or refresh the current results.
-- Open character profiles for status, first appearance, episode appearances by season, and known locations.
-- Browse seasons and episodes from Directory, open an episode's cast, or browse a location's residents.
-- Bookmark characters, swipe to remove with an undo option, or clear Saved after confirmation.
-- Enter a local profile name on the welcome screen. The animated splash uses Alien Morty artwork and shows a static image when Reduce Motion is enabled.
-- Share the app or sign out through the Directory menu. Links to YouTube, the show site, and Adult Swim move into that menu at accessibility text sizes.
+- Search by name, filter by gender, refresh, or load more characters. The grid stays visible while a new search runs. Clear the search or gender filter from the empty state.
+- Open **Show** to browse seasons or episodes. Follow a character's appearances, open an episode's cast, or browse a location's residents.
+- Bookmark characters and revisit them in **Saved**. Swipe to remove an entry with an undo option, or clear Saved after confirmation.
+- Enter a local profile name on the welcome screen. The Alien Morty splash uses a static image when Reduce Motion is enabled.
+- At accessibility text sizes, the home screen gives search its own row and shows characters in compact rows.
+- Open show links, share the app, or sign out from **Directory**. Signing out clears the local profile name and keeps bookmarks.
 
 ## Architecture and technology
 
-The app uses SwiftUI and MVVM. Views render state and handle navigation. Main-actor view models own character search, pagination, refresh, bookmarks, and episode and location loading states. Services use URLSession, async/await, and Codable models to request data from the Rick and Morty API.
+SwiftUI views render state and handle navigation, focus, and transitions. Main-actor view models own search, refresh, pagination, bookmarks, and catalogue requests.
 
-Search waits briefly while typing and rejects outdated results. Pagination removes duplicate character IDs. Refresh keeps the existing characters visible if the request fails. `SavedCharacterStore` encodes bookmarked records into UserDefaults; the local profile name uses `@AppStorage`.
-
-| Location | Responsibility |
+| Area | Implementation |
 | --- | --- |
-| `RickAndMorty/RickAndMorty/View/` | Character grid, profiles, Saved, and catalogue screens |
-| `RickAndMorty/RickAndMorty/ViewModel/` | Screen state, search, pagination, and bookmark actions |
-| `RickAndMorty/RickAndMorty/Service/` | Character and catalogue requests, bookmark persistence |
-| `RickAndMorty/RickAndMorty/Model/` | Character, filter, episode, and location models |
+| UI and navigation | SwiftUI, `NavigationStack`, and Dynamic Type |
+| Presentation state | MVVM, Combine, and main-actor view models |
+| Networking | `URLSession`, Swift concurrency, and `Codable` |
+| Services | The Rick and Morty API for characters, episodes, and locations |
+| Persistence | `UserDefaults` for bookmarks and `@AppStorage` for the profile name |
+
+Search waits briefly while typing and ignores outdated results. Pagination removes duplicate characters. Failed search updates and refreshes keep the previous results visible and offer a retry.
+
+```text
+RickAndMorty/RickAndMorty/
+  View/         Characters, profiles, Saved, and the show catalogue
+  ViewModel/    Screen state, requests, and bookmark actions
+  Service/      API requests and bookmark storage
+  Model/        Character records, filters, episodes, and locations
+docs/
+  screenshots/  App screenshots and earlier layouts
+```
 
 ## Run locally
 
-1. Clone `https://github.com/GetRighhttt/Rick-Morty-iOS.git`.
-2. Open `RickAndMorty/RickAndMorty.xcodeproj` in Xcode.
-3. Select the `RickAndMorty` scheme and an iPhone or iPad simulator running iOS 16.1 or later.
-4. Run the app and enter a name to open Characters. Set your development team in Signing & Capabilities if using a physical device.
+Use Xcode on macOS. The app targets iOS 16.1 and later.
 
-No API key is required. Internet access is needed for characters, portraits, episodes, and locations. The app stores the profile name and bookmarks on the device. Signing out clears the name and returns to the welcome screen. Saved characters stay available the next time you open the directory.
+```sh
+git clone https://github.com/GetRighhttt/RickAndMortyMVVM.git
+cd RickAndMortyMVVM
+open RickAndMorty/RickAndMorty.xcodeproj
+```
+
+Select the `RickAndMorty` scheme and run it on an iPhone or simulator. Set your development team under **Signing & Capabilities** when running on a physical device. Enter a name to open Characters. The app needs internet access for data and portraits. The API requires no key.
+
+## Verification and engineering notes
+
+Build for iOS without signing:
+
+```sh
+xcodebuild -project RickAndMorty/RickAndMorty.xcodeproj \
+  -scheme RickAndMorty -destination 'generic/platform=iOS' \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+For a manual check, type a search while results are visible, clear a search with no matches, open an episode from **Show**, and bookmark a character from their profile. Check the search layout and character rows with an accessibility text size enabled.
