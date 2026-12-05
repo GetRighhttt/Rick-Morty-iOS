@@ -52,8 +52,8 @@ docs/
 Use Xcode on macOS. The app targets iOS 16.1 and later.
 
 ```sh
-git clone https://github.com/GetRighhttt/RickAndMortyMVVM.git
-cd RickAndMortyMVVM
+git clone https://github.com/GetRighhttt/Rick-Morty-iOS.git
+cd Rick-Morty-iOS
 open RickAndMorty/RickAndMorty.xcodeproj
 ```
 
