@@ -14,7 +14,7 @@ I started this companion to my Android Rick and Morty project to practice async 
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/seasons-current.png" width="230" alt="Season directory with episode counts"> | <img src="docs/screenshots/location-current.png" width="230" alt="Citadel of Ricks location with type, dimension, and residents action"> | <img src="docs/screenshots/welcome-current.png" width="230" alt="Alien Morty welcome screen with local profile name entry"> |
 
-The [previous character list](docs/screenshots/directory-before.png) records the earlier layout.
+The first version used a [character list](docs/screenshots/directory-before.png). The current grid opens a profile from the portrait and keeps bookmarked characters in Saved.
 
 ## Features
 
@@ -45,4 +45,4 @@ Search waits briefly while typing and rejects outdated results. Pagination remov
 3. Select the `RickAndMorty` scheme and an iPhone or iPad simulator running iOS 16.1 or later.
 4. Run the app and enter a name to open Characters. Set your development team in Signing & Capabilities if using a physical device.
 
-No API key is required. Internet access is needed for characters, portraits, episodes, and locations. The name is a local preference, not an online account. Signing out clears that name and returns to welcome; bookmarks remain in UserDefaults.
+No API key is required. Internet access is needed for characters, portraits, episodes, and locations. The app stores the profile name and bookmarks on the device. Signing out clears the name and returns to the welcome screen. Saved characters stay available the next time you open the directory.
