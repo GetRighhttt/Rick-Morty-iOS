@@ -1,5 +1,7 @@
 # Rick and Morty for iOS
 
+![Illustrated planets and orbital paths surround a violet wormhole](docs/readme-header.jpg)
+
 A SwiftUI app for exploring Rick and Morty characters, episodes, and locations. Search the portrait grid, follow a character's appearances, and bookmark favorites.
 
 I started this as the iOS companion to my Android Rick and Morty project while learning async networking. I came back to it to replace the character list with a portrait grid and connect the character, episode, season, and location screens.
